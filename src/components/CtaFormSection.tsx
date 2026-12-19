@@ -1,27 +1,32 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, MessageCircle } from "lucide-react";
-import { buildWhatsAppUrl } from "@/lib/site-config";
+import { CheckCircle2, Instagram, MessageCircle, Phone } from "lucide-react";
+import { SITE_CONFIG } from "@/lib/site-config";
 import { Reveal } from "./Reveal";
 
 const POINT_OPTIONS = ["1", "2–3", "4+"] as const;
 
-export function CtaFormSection() {
+export function CtaFormSection({ source = "landing" }: { source?: string }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [points, setPoints] = useState<(typeof POINT_OPTIONS)[number]>("1");
   const [error, setError] = useState<string | null>(null);
-  const [submittedUrl, setSubmittedUrl] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<{
+    leadId: string;
+    whatsappUrl: string;
+    channel: string;
+  } | null>(null);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedPhone = phone.trim();
     const trimmedCity = city.trim();
 
-    if (!trimmedName) {
+    if (trimmedName.length < 2) {
       setError("Укажите ваше имя.");
       return;
     }
@@ -31,17 +36,35 @@ export function CtaFormSection() {
     }
 
     setError(null);
+    setSubmitting(true);
 
-    const message = [
-      "Здравствуйте! Хочу демо сервиса «СВОЙ».",
-      `Имя: ${trimmedName}`,
-      `Телефон/WhatsApp: ${trimmedPhone}`,
-      `Город: ${trimmedCity || "не указан"}`,
-      `Сколько точек: ${points}`,
-    ].join("\n");
-
-    const waUrl = buildWhatsAppUrl(message);
-    setSubmittedUrl(waUrl);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          phone: trimmedPhone,
+          city: trimmedCity,
+          pointsCount: points,
+          source,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Не удалось отправить заявку. Попробуйте ещё раз.");
+        return;
+      }
+      setResult({
+        leadId: data.id,
+        whatsappUrl: data.whatsappUrl,
+        channel: data.notificationChannel,
+      });
+    } catch {
+      setError("Ошибка сети. Попробуйте ещё раз или напишите сразу в WhatsApp.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -56,45 +79,62 @@ export function CtaFormSection() {
           </h2>
           <p className="mt-5 max-w-[44ch] text-[17px] leading-[1.55] text-ink-on-dark-muted sm:text-[19px]">
             Оставьте контакт — покажем демо и посчитаем, сколько вы отдаёте
-            агрегаторам.
+            агрегаторам. Заявка сохраняется в системе сразу.
           </p>
 
-          <div className="mt-9 flex flex-wrap gap-3 text-[14px] font-medium">
-            <span className="inline-flex items-center gap-2 rounded-full border border-cream/15 bg-cream/[0.06] px-4 py-2 text-cream">
-              <span
-                className="h-2 w-2 rounded-full bg-mustard"
-                aria-hidden="true"
-              />
-              Запуск за 48 часов
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-cream/15 bg-cream/[0.06] px-4 py-2 text-cream">
-              <span
-                className="h-2 w-2 rounded-full bg-tomato"
-                aria-hidden="true"
-              />
-              14 дней бесплатно
-            </span>
+          <div className="mt-8 flex flex-col gap-3 text-[15px]">
+            <a
+              href={SITE_CONFIG.contacts.phoneHref}
+              className="inline-flex w-fit items-center gap-2.5 font-semibold text-cream transition-colors hover:text-mustard"
+            >
+              <Phone className="h-4.5 w-4.5 text-tomato-on-dark" aria-hidden="true" />
+              {SITE_CONFIG.contacts.phoneDisplay}
+            </a>
+            <a
+              href={SITE_CONFIG.contacts.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-2.5 font-semibold text-cream transition-colors hover:text-mustard"
+            >
+              <MessageCircle className="h-4.5 w-4.5 text-mustard" aria-hidden="true" />
+              Написать в WhatsApp
+            </a>
+            <a
+              href={SITE_CONFIG.contacts.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-2.5 font-semibold text-cream transition-colors hover:text-mustard"
+            >
+              <Instagram className="h-4.5 w-4.5 text-tomato-on-dark" aria-hidden="true" />
+              {SITE_CONFIG.contacts.instagramHandle}
+            </a>
           </div>
         </Reveal>
 
         <Reveal delayMs={80} className="lg:col-span-6">
           <div className="rounded-[28px] border border-cream/12 bg-ink-soft p-6 sm:p-8 lg:p-9">
-            {submittedUrl ? (
+            {result ? (
               <div className="py-4">
                 <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-mustard text-ink">
                   <CheckCircle2 className="h-7 w-7" strokeWidth={2.2} />
                 </div>
                 <h3 className="mt-5 font-display text-[22px] font-extrabold tracking-[-0.02em] text-cream sm:text-[26px]">
-                  Заявка готова
+                  Заявка сохранена
                 </h3>
-                <p className="mt-3 max-w-[40ch] text-[16px] leading-[1.55] text-ink-on-dark-muted">
-                  Нажмите кнопку ниже, чтобы отправить заявку в WhatsApp с уже
-                  заполненными данными — ответим в течение дня.
+                <p className="mt-3 max-w-[42ch] text-[16px] leading-[1.55] text-ink-on-dark-muted">
+                  Мы получили ваш контакт (номер заявки{" "}
+                  <span className="font-semibold text-cream">
+                    #{result.leadId.slice(-6).toUpperCase()}
+                  </span>
+                  )
+                  {result.channel === "telegram"
+                    ? " и отправили уведомление в Telegram."
+                    : ". Чтобы ускорить запуск, можете сразу написать в WhatsApp с готовым текстом."}
                 </p>
 
                 <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                   <a
-                    href={submittedUrl}
+                    href={result.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-tomato px-6 text-[16px] font-semibold text-ink transition-all hover:-translate-y-0.5 hover:bg-[#ff5e40]"
@@ -104,20 +144,22 @@ export function CtaFormSection() {
                   </a>
                   <button
                     type="button"
-                    onClick={() => setSubmittedUrl(null)}
+                    onClick={() => {
+                      setResult(null);
+                      setName("");
+                      setPhone("");
+                      setCity("");
+                    }}
                     className="inline-flex h-14 items-center justify-center rounded-full border border-cream/20 px-6 text-[15px] font-semibold text-cream transition-colors hover:bg-cream/10"
                   >
-                    Изменить
+                    Новая заявка
                   </button>
                 </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div>
-                  <label
-                    htmlFor="lead-name"
-                    className="mb-1.5 block text-[14px] font-medium text-cream/90"
-                  >
+                  <label htmlFor="lead-name" className="mb-1.5 block text-[14px] font-medium text-cream/90">
                     Имя
                   </label>
                   <input
@@ -134,10 +176,7 @@ export function CtaFormSection() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="lead-phone"
-                    className="mb-1.5 block text-[14px] font-medium text-cream/90"
-                  >
+                  <label htmlFor="lead-phone" className="mb-1.5 block text-[14px] font-medium text-cream/90">
                     Телефон / WhatsApp
                   </label>
                   <input
@@ -146,7 +185,7 @@ export function CtaFormSection() {
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    placeholder="+7 700 000 00 00"
+                    placeholder="+7 778 597 03 37"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="h-13 w-full rounded-[16px] border border-cream/15 bg-ink px-4 text-[16px] text-cream placeholder:text-ink-on-dark-muted/60 focus:border-mustard focus:outline-none"
@@ -155,10 +194,7 @@ export function CtaFormSection() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="lead-city"
-                    className="mb-1.5 block text-[14px] font-medium text-cream/90"
-                  >
+                  <label htmlFor="lead-city" className="mb-1.5 block text-[14px] font-medium text-cream/90">
                     Город
                   </label>
                   <input
@@ -210,9 +246,10 @@ export function CtaFormSection() {
 
                 <button
                   type="submit"
-                  className="mt-2 inline-flex h-14 w-full items-center justify-center rounded-full bg-tomato px-6 text-[16px] font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ff5e40] active:translate-y-0"
+                  disabled={submitting}
+                  className="mt-2 inline-flex h-14 w-full items-center justify-center rounded-full bg-tomato px-6 text-[16px] font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ff5e40] active:translate-y-0 disabled:opacity-60"
                 >
-                  Получить демо
+                  {submitting ? "Отправляем..." : "Получить демо"}
                 </button>
 
                 <p className="pt-1 text-center text-[13.5px] text-ink-on-dark-muted">

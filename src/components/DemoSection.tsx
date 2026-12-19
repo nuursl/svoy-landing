@@ -10,7 +10,7 @@ import {
   Send,
   ShoppingBag,
 } from "lucide-react";
-import { SITE_CONFIG, formatKzt } from "@/lib/site-config";
+import { formatKzt } from "@/lib/site-config";
 import { Reveal } from "./Reveal";
 
 type CategoryId = "all" | "doners" | "burgers" | "sides";
@@ -388,11 +388,7 @@ export function DemoSection() {
 
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <a
-              href={
-                SITE_CONFIG.links.demoUrl === "#demo"
-                  ? "#cta"
-                  : SITE_CONFIG.links.demoUrl
-              }
+              href="/demo"
               className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-ink px-8 text-[16px] font-semibold text-cream transition-all duration-200 hover:-translate-y-0.5 hover:bg-ink-soft active:translate-y-0"
             >
               Открыть демо

@@ -30,13 +30,13 @@ export function HeroSection() {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <a
-              href="#cta"
+              href="/register"
               className="inline-flex h-14 items-center justify-center rounded-full bg-tomato px-8 text-[16px] font-semibold text-ink shadow-[0_12px_28px_-10px_rgba(255,75,43,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ff5e40] active:translate-y-0 sm:h-[58px]"
             >
               {hero.primaryCta}
             </a>
             <a
-              href="#demo"
+              href="/demo"
               className="inline-flex h-14 items-center justify-center rounded-full border border-ink/20 bg-cream px-8 text-[16px] font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/40 hover:bg-paper active:translate-y-0 sm:h-[58px]"
             >
               {hero.secondaryCta}

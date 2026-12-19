@@ -1,26 +1,37 @@
 /**
- * Единый конфиг контента лендинга «СВОЙ».
- * Замените значения здесь, чтобы быстро обновить бренд, контакты,
- * тарифы, ссылку на демо и кейс без правок в компонентах.
+ * Единый конфиг контента и жёстких контактных данных SaaS «СВОЙ».
  */
 export const SITE_CONFIG = {
   brandName: "СВОЙ",
   tagline: "Свой канал заказов для кафе и фастфуда в Казахстане",
-  siteUrl: "https://cvoy.mooo.com", // Замените на ваш основной домен при переезде
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://cvoy.mooo.com",
+  demoSlug: "gril-i-doner",
+  caseSlug: "burger-na-raione",
 
   contacts: {
-    // Формат без «+», пробелов и скобок — для ссылки wa.me
-    whatsappPhone: "77000000000", // TODO: заменить на реальный номер WhatsApp
-    whatsappDisplay: "+7 (700) 000-00-00", // TODO: отображаемый номер
-    instagramHandle: "@svoy.kz", // TODO: заменить на реальный Instagram
-    instagramUrl: "https://instagram.com/svoy.kz", // TODO: заменить на реальную ссылку
-    telegramUrl: "https://t.me/svoy_kz_bot", // TODO: заменить на ваш Telegram
+    phoneDisplay: "+7 778 597 03 37",
+    phoneHref: "tel:+77785970337",
+    whatsappPhone: "77785970337",
+    whatsappUrl: "https://wa.me/77785970337",
+    instagramHandle: "@svoy_kazakhstan",
+    instagramUrl: "https://www.instagram.com/svoy_kazakhstan/",
+    supportEmail: "support@cvoy.mooo.com",
   },
 
   links: {
-    demoUrl: "#demo", // TODO: заменить на ссылку живого демо-сайта
-    caseSiteUrl: "https://example.com/burger-na-rayone", // TODO: заменить на ссылку кейса
-    privacyUrl: "#privacy", // TODO: заменить на страницу политики конфиденциальности
+    demoUrl: "/demo",
+    demoCabinetUrl: "/demo/cabinet",
+    caseUrl: "/case/burger-na-raione",
+    caseStorefrontUrl: "/s/burger-na-raione",
+    pricingUrl: "/pricing",
+    howItWorksUrl: "/how-it-works",
+    contactsUrl: "/contacts",
+    privacyUrl: "/privacy",
+    termsUrl: "/terms",
+    loginUrl: "/login",
+    registerUrl: "/register",
+    cabinetUrl: "/cabinet",
+    adminUrl: "/admin",
   },
 
   hero: {
@@ -46,12 +57,13 @@ export const SITE_CONFIG = {
     annualDiscount: 0.15,
     plans: [
       {
-        id: "start",
+        id: "START" as const,
         name: "Start",
         monthlyPrice: 14_900,
         badge: null as string | null,
         highlight: false,
-        description: "Для одной точки, чтобы быстро уйти от комиссии на повторных заказах.",
+        description:
+          "Для одной точки, чтобы быстро уйти от комиссии на повторных заказах.",
         features: [
           "Сайт-меню с фото и корзиной",
           "Заказы в WhatsApp",
@@ -63,34 +75,36 @@ export const SITE_CONFIG = {
         cta: "Попробовать 14 дней",
       },
       {
-        id: "pro",
+        id: "PRO" as const,
         name: "Pro",
         monthlyPrice: 24_900,
         badge: "Чаще выбирают",
         highlight: true,
-        description: "Чтобы возвращать гостей снова и видеть реальную выручку по каждому блюду.",
+        description:
+          "Чтобы возвращать гостей снова и видеть реальную выручку по каждому блюду.",
         features: [
           "Всё из тарифа Start",
-          "Бонусы и программа лояльности",
-          "Аналитика продаж и чека",
-          "Промокоды и акции",
-          "Свой домен (.kz / .com)",
+          "База гостей и история заказов",
+          "Аналитика продаж и среднего чека",
+          "Модификаторы и допы к блюдам",
+          "Свой домен при подключении",
           "Помощь с обновлением меню",
         ],
         cta: "Запустить Pro бесплатно",
       },
       {
-        id: "network",
+        id: "NETWORK" as const,
         name: "Network",
         monthlyPrice: 49_900,
         badge: null as string | null,
         highlight: false,
-        description: "Для сетей на 2–5 точек с общей базой гостей и единым управлением.",
+        description:
+          "Для сетей на 2–5 точек с единым управлением и приоритетной поддержкой.",
         features: [
           "Мультифилиал и зоны по точкам",
-          "Интеграция с кассой (iiko / r_keeper)",
-          "Единая база гостей и рассылки",
-          "Индивидуальные роли для команды",
+          "Выгрузка и помощь с интеграцией кассы",
+          "Единая база гостей",
+          "Роли для управляющих",
           "Приоритетная поддержка",
           "Персональный запуск за 48 часов",
         ],
@@ -108,8 +122,8 @@ export const SITE_CONFIG = {
       { value: "27 часов", label: "до оплаты" },
       { value: "0 ₸", label: "комиссии с заказов" },
     ],
-    cta: "Смотреть сайт",
-    locationNote: "Алматы · 1 точка · плейсхолдер кейса",
+    cta: "Читать кейс",
+    locationNote: "Алматы · 1 точка · реальный кейс",
   },
 } as const;
 
@@ -117,7 +131,27 @@ export function formatKzt(value: number): string {
   return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0") + "\u00A0₸";
 }
 
-export function buildWhatsAppUrl(message: string): string {
-  const encoded = encodeURIComponent(message);
-  return `https://wa.me/${SITE_CONFIG.contacts.whatsappPhone}?text=${encoded}`;
+export function buildWhatsAppUrl(message?: string, phone?: string): string {
+  const digits = (phone || SITE_CONFIG.contacts.whatsappPhone).replace(/\D/g, "");
+  const cleanPhone = digits.startsWith("8") && digits.length === 11
+    ? `7${digits.slice(1)}`
+    : digits || SITE_CONFIG.contacts.whatsappPhone;
+  if (!message) return `https://wa.me/${cleanPhone}`;
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildPhoneHref(phone?: string): string {
+  const raw = (phone || SITE_CONFIG.contacts.phoneDisplay).replace(/[^\d+]/g, "");
+  return raw ? `tel:${raw.startsWith("+") ? raw : `+${raw}`}` : SITE_CONFIG.contacts.phoneHref;
+}
+
+export function formatDateTimeRu(iso: string | Date): string {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Almaty",
+  }).format(d);
 }

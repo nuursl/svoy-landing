@@ -167,7 +167,7 @@ export function PricingSection() {
                   </ul>
 
                   <a
-                    href="#cta"
+                    href="/register"
                     className={`mt-8 inline-flex h-[54px] w-full items-center justify-center rounded-full text-[15.5px] font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${
                       plan.highlight
                         ? "bg-tomato text-ink hover:bg-[#ff5e40]"

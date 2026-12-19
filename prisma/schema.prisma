@@ -1,0 +1,245 @@
+// Для перехода на PostgreSQL в production замените provider на "postgresql"
+// и укажите PostgreSQL DATABASE_URL в окружении.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  phone        String
+  passwordHash String
+  role         String       @default("OWNER") // OWNER | ADMIN
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  memberships  Membership[]
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Tenant {
+  id                   String        @id @default(cuid())
+  slug                 String        @unique
+  name                 String
+  city                 String        @default("Алматы")
+  address              String        @default("")
+  phone                String        @default("")
+  whatsapp             String        @default("")
+  instagram            String        @default("")
+  cuisine              String        @default("Фастфуд")
+  description          String        @default("")
+  hours                String        @default("10:00 – 23:00")
+  deliveryEnabled      Boolean       @default(true)
+  pickupEnabled        Boolean       @default(true)
+  dineInEnabled        Boolean       @default(false)
+  deliveryZones        String        @default("[]") // JSON array of strings
+  minOrder             Int           @default(2000)
+  deliveryFee          Int           @default(800)
+  avgPrepMinutes       Int           @default(35)
+  paymentMethods       String        @default("[\"KASPI\",\"CARD\",\"CASH\"]")
+  telegramChatId       String        @default("")
+  onboardingStep       Int           @default(1)
+  onboardingCompleted  Boolean       @default(false)
+  onboardingMenuSource String        @default("")
+  status               String        @default("TRIAL") // TRIAL | ACTIVE | SUSPENDED
+  trialEndsAt          DateTime?
+  notes                String        @default("")
+  isDemo               Boolean       @default(false)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  memberships          Membership[]
+  categories           Category[]
+  menuItems            MenuItem[]
+  modifierGroups       ModifierGroup[]
+  guests               Guest[]
+  orders               Order[]
+  subscription         Subscription?
+
+  @@index([status])
+  @@index([isDemo])
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  role      String   @default("OWNER") // OWNER | MANAGER
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+}
+
+model Subscription {
+  id               String    @id @default(cuid())
+  tenantId         String    @unique
+  plan             String    @default("PRO") // START | PRO | NETWORK
+  billingCycle     String    @default("MONTH") // MONTH | YEAR
+  status           String    @default("TRIAL") // TRIAL | ACTIVE | PAST_DUE | CANCELLED
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  tenantId  String
+  name      String
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items     MenuItem[]
+
+  @@index([tenantId, sortOrder])
+}
+
+model MenuItem {
+  id             String          @id @default(cuid())
+  tenantId       String
+  categoryId     String
+  name           String
+  description    String          @default("")
+  price          Int
+  weight         String          @default("")
+  imageUrl       String          @default("/images/menu-burger.jpg")
+  available      Boolean         @default(true)
+  sortOrder      Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  modifierGroups ModifierGroup[]
+  orderItems     OrderItem[]
+
+  @@index([tenantId, categoryId, sortOrder])
+}
+
+model ModifierGroup {
+  id          String     @id @default(cuid())
+  tenantId    String
+  menuItemId  String
+  name        String
+  required    Boolean    @default(false)
+  multiSelect Boolean    @default(false)
+  sortOrder   Int        @default(0)
+
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  menuItem    MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifiers   Modifier[]
+
+  @@index([tenantId, menuItemId])
+}
+
+model Modifier {
+  id         String        @id @default(cuid())
+  groupId    String
+  name       String
+  priceDelta Int           @default(0)
+  sortOrder  Int           @default(0)
+
+  group      ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, sortOrder])
+}
+
+model Guest {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  phone       String
+  orderCount  Int      @default(0)
+  totalSpent  Int      @default(0)
+  lastOrderAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders      Order[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, lastOrderAt])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     Int
+  tenantId        String
+  guestId         String?
+  customerName    String
+  customerPhone   String
+  fulfillmentType String      @default("DELIVERY") // DELIVERY | PICKUP
+  address         String      @default("")
+  comment         String      @default("")
+  paymentMethod   String      @default("KASPI") // KASPI | CARD | CASH
+  status          String      @default("NEW") // NEW | PREPARING | DELIVERING | COMPLETED | CANCELLED
+  subtotal        Int
+  deliveryFee     Int         @default(0)
+  total           Int
+  source          String      @default("WEB") // WEB | DEMO | CASE
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  tenant          Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  guest           Guest?      @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  items           OrderItem[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+}
+
+model OrderItem {
+  id            String    @id @default(cuid())
+  orderId       String
+  menuItemId    String?
+  name          String
+  unitPrice     Int
+  quantity      Int
+  modifiersJson String    @default("[]")
+  lineTotal     Int
+
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  city        String   @default("")
+  pointsCount String   @default("1")
+  source      String   @default("landing")
+  status      String   @default("NEW") // NEW | CONTACTED | CONVERTED | ARCHIVED
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+}

@@ -1,6 +1,14 @@
 node_modules/
 .next/
 out/
-.env*
+.env
+.env.local
+.env*.local
+!.env.example
+prisma/*.db
+prisma/*.db-journal
+public/uploads/*
+!public/uploads/.gitkeep
 *.log
 .DS_Store
+tsconfig.tsbuildinfo

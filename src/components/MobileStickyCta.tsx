@@ -31,7 +31,7 @@ export function MobileStickyCta() {
       aria-hidden={hidden}
     >
       <a
-        href="#cta"
+        href="/register"
         tabIndex={hidden ? -1 : 0}
         className="flex h-[52px] w-full items-center justify-center rounded-full bg-tomato text-[16px] font-semibold text-ink shadow-[0_8px_22px_-8px_rgba(255,75,43,0.65)] active:scale-[0.99]"
       >
