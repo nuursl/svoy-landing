@@ -1,22 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Unbounded, Onest } from "next/font/google";
 import "./globals.css";
 import { SITE_CONFIG } from "@/lib/site-config";
 import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
-
-const unbounded = Unbounded({
-  subsets: ["cyrillic", "latin"],
-  weight: ["700", "800", "900"],
-  variable: "--font-unbounded",
-  display: "swap",
-});
-
-const onest = Onest({
-  subsets: ["cyrillic", "latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-onest",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_CONFIG.siteUrl),
@@ -83,7 +68,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" className={`${unbounded.variable} ${onest.variable}`}>
+    <html lang="ru">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-screen bg-cream font-sans text-ink antialiased selection:bg-mustard selection:text-ink">
         <script
           type="application/ld+json"

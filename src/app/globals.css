@@ -13,8 +13,8 @@
   --color-tomato-on-dark: #ff6a4d;
   --color-mustard: #ffc93c;
 
-  --font-display: var(--font-unbounded), "Unbounded", system-ui, sans-serif;
-  --font-sans: var(--font-onest), "Onest", system-ui, -apple-system, sans-serif;
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-sans: "Onest", system-ui, -apple-system, sans-serif;
 
   --shadow-card: 0 12px 32px -12px rgba(20, 20, 20, 0.08), 0 2px 6px rgba(20, 20, 20, 0.04);
   --shadow-card-hover: 0 22px 44px -14px rgba(20, 20, 20, 0.14), 0 4px 12px rgba(20, 20, 20, 0.06);
