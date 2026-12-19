@@ -61,7 +61,7 @@ export function OrderConfirmationView({
 
         {isDemo && (
           <div className="mt-4 rounded-[16px] border border-ink/15 bg-mustard px-4 py-3 text-[14px] font-bold text-ink">
-            Это демо-заказ. Он сохранён в демо-кабинете и НЕ отправлялся в реальный WhatsApp.
+            Это демо-заказ. Он сохранён во вкладке «Заказы» на /demo/ и НЕ отправлялся в реальный WhatsApp.
           </div>
         )}
 
@@ -171,7 +171,7 @@ export function OrderConfirmationView({
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[14.5px] font-semibold text-cream hover:bg-ink-soft"
                 >
                   <LayoutDashboard className="h-4 w-4" />
-                  Смотреть в демо-кабинете
+                  Открыть заказы
                 </Link>
               )}
               {!isDemo && whatsappUrl && (

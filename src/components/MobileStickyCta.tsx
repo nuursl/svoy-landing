@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 export function MobileStickyCta() {
   const [hidden, setHidden] = useState(false);
@@ -30,13 +31,13 @@ export function MobileStickyCta() {
       }`}
       aria-hidden={hidden}
     >
-      <a
-        href="/register"
+      <Link
+        href="/demo/"
         tabIndex={hidden ? -1 : 0}
-        className="flex h-[52px] w-full items-center justify-center rounded-full bg-tomato text-[16px] font-semibold text-ink shadow-[0_8px_22px_-8px_rgba(255,75,43,0.65)] active:scale-[0.99]"
+        className="flex h-[52px] w-full items-center justify-center rounded-full bg-tomato text-[16px] font-semibold text-ink active:scale-[0.99]"
       >
-        Запустить бесплатно
-      </a>
+        Открыть демо
+      </Link>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { StaticStorefront } from "@/components/StaticStorefront";
 export const metadata: Metadata = {
   title: "Живое демо — Гриль & Донер",
   description:
-    "Попробуйте меню с модификаторами, корзину, оформление заказа и демо-кабинет владельца прямо на сайте.",
+    "Попробуйте меню с модификаторами, корзину, оформление заказа, входящие заказы, базу гостей, админку меню и аналитику прямо на сайте.",
   alternates: { canonical: "/demo/" },
 };
 

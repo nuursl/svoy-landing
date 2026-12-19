@@ -60,8 +60,7 @@ function DemoOrderContent() {
   return (
     <OrderConfirmationView
       isDemo
-      backHref="/demo"
-      cabinetHref="/demo/cabinet"
+      backHref="/demo/"
       ticketText={ticketText}
       order={order}
       tenantName={order.tenantName}

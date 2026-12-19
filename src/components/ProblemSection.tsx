@@ -21,9 +21,9 @@ export function ProblemSection() {
         {/* Крупный постер расчёта одного заказа */}
         <Reveal
           delayMs={80}
-          className="mt-12 rounded-[28px] border border-cream/12 bg-ink-soft p-6 sm:p-10 lg:mt-16 lg:p-12"
+          className="mt-12 overflow-hidden rounded-[24px] border border-cream/12 bg-ink-soft p-6 sm:p-10 lg:mt-14 lg:p-12"
         >
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_auto_1fr_auto_1fr] lg:gap-4">
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5">
             {/* 1. Чек */}
             <div>
               <p className="text-[14px] font-medium text-ink-on-dark-muted">

@@ -5,6 +5,9 @@ export const SITE_CONFIG = {
   brandName: "СВОЙ",
   tagline: "Свой канал заказов для кафе и фастфуда в Казахстане",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://cvoy.mooo.com",
+  leadsApiUrl:
+    process.env.NEXT_PUBLIC_LEADS_API_URL ||
+    "https://svoy-leads-api.samatulynurislam06.workers.dev/lead",
   demoSlug: "gril-i-doner",
   caseSlug: "burger-na-raione",
 
@@ -19,29 +22,24 @@ export const SITE_CONFIG = {
   },
 
   links: {
-    demoUrl: "/demo",
-    demoCabinetUrl: "/demo/cabinet",
-    caseUrl: "/case/burger-na-raione",
-    caseStorefrontUrl: "/s/burger-na-raione",
-    pricingUrl: "/pricing",
-    howItWorksUrl: "/how-it-works",
-    contactsUrl: "/contacts",
-    privacyUrl: "/privacy",
-    termsUrl: "/terms",
-    loginUrl: "/login",
-    registerUrl: "/register",
-    cabinetUrl: "/cabinet",
-    adminUrl: "/admin",
+    demoUrl: "/demo/",
+    caseUrl: "/case/burger-na-raione/",
+    caseStorefrontUrl: "/s/burger-na-raione/",
+    pricingUrl: "/pricing/",
+    howItWorksUrl: "/how-it-works/",
+    contactsUrl: "/contacts/",
+    privacyUrl: "/privacy/",
+    termsUrl: "/terms/",
   },
 
   hero: {
     badge: "Для кафе и фастфуда в Казахстане",
     title: "Ваши заказы. Ваши гости. Ваша прибыль.",
     subtitle:
-      "Сайт-меню, WhatsApp и админка, чтобы принимать заказы напрямую. Без комиссии агрегаторов. Запуск за 48 часов.",
-    primaryCta: "Запустить бесплатно",
-    secondaryCta: "Смотреть демо",
-    microProof: ["0% комиссии", "14 дней бесплатно", "Поддержка RU/KZ"],
+      "Сайт-меню, WhatsApp, Telegram и простая админка для прямых заказов без комиссии агрегаторов. Запуск под ключ за 48 часов.",
+    primaryCta: "Открыть демо",
+    secondaryCta: "Получить консультацию",
+    microProof: ["0% комиссии", "Свободное демо", "Поддержка RU/KZ"],
     floatingOrder: {
       title: "Новый заказ",
       amount: "8 400 ₸",
@@ -53,7 +51,6 @@ export const SITE_CONFIG = {
 
   pricing: {
     setupFee: 10_000,
-    trialDays: 14,
     annualDiscount: 0.15,
     plans: [
       {
@@ -63,34 +60,34 @@ export const SITE_CONFIG = {
         badge: null as string | null,
         highlight: false,
         description:
-          "Для одной точки, чтобы быстро уйти от комиссии на повторных заказах.",
+          "Для одной точки, чтобы уйти от комиссии на повторных заказах.",
         features: [
           "Сайт-меню с фото и корзиной",
           "Заказы в WhatsApp",
           "Уведомления в Telegram",
           "Доставка и самовывоз",
-          "Удобная админка и стоп-лист",
+          "Админка цен, фото и стоп-листа",
           "Поддержка RU/KZ",
         ],
-        cta: "Попробовать 14 дней",
+        cta: "Получить консультацию",
       },
       {
         id: "PRO" as const,
         name: "Pro",
         monthlyPrice: 24_900,
-        badge: "Чаще выбирают",
+        badge: "Популярный",
         highlight: true,
         description:
-          "Чтобы возвращать гостей снова и видеть реальную выручку по каждому блюду.",
+          "Чтобы возвращать гостей и видеть выручку по каждому блюду.",
         features: [
           "Всё из тарифа Start",
           "База гостей и история заказов",
           "Аналитика продаж и среднего чека",
           "Модификаторы и допы к блюдам",
-          "Свой домен при подключении",
+          "Промокоды и свой домен",
           "Помощь с обновлением меню",
         ],
-        cta: "Запустить Pro бесплатно",
+        cta: "Получить консультацию",
       },
       {
         id: "NETWORK" as const,
@@ -99,16 +96,16 @@ export const SITE_CONFIG = {
         badge: null as string | null,
         highlight: false,
         description:
-          "Для сетей на 2–5 точек с единым управлением и приоритетной поддержкой.",
+          "Для сетей от 2 точек с общим управлением и приоритетной поддержкой.",
         features: [
           "Мультифилиал и зоны по точкам",
-          "Выгрузка и помощь с интеграцией кассы",
+          "Интеграция с кассой",
           "Единая база гостей",
           "Роли для управляющих",
           "Приоритетная поддержка",
           "Персональный запуск за 48 часов",
         ],
-        cta: "Обсудить подключение",
+        cta: "Получить консультацию",
       },
     ],
   },
@@ -120,10 +117,10 @@ export const SITE_CONFIG = {
     stats: [
       { value: "2 часа", label: "сборка" },
       { value: "27 часов", label: "до оплаты" },
-      { value: "0 ₸", label: "комиссии с заказов" },
+      { value: "0 ₸", label: "комиссии" },
     ],
     cta: "Читать кейс",
-    locationNote: "Алматы · 1 точка · реальный кейс",
+    locationNote: "Алматы · 1 точка",
   },
 } as const;
 
@@ -133,16 +130,12 @@ export function formatKzt(value: number): string {
 
 export function buildWhatsAppUrl(message?: string, phone?: string): string {
   const digits = (phone || SITE_CONFIG.contacts.whatsappPhone).replace(/\D/g, "");
-  const cleanPhone = digits.startsWith("8") && digits.length === 11
-    ? `7${digits.slice(1)}`
-    : digits || SITE_CONFIG.contacts.whatsappPhone;
+  const cleanPhone =
+    digits.startsWith("8") && digits.length === 11
+      ? `7${digits.slice(1)}`
+      : digits || SITE_CONFIG.contacts.whatsappPhone;
   if (!message) return `https://wa.me/${cleanPhone}`;
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-}
-
-export function buildPhoneHref(phone?: string): string {
-  const raw = (phone || SITE_CONFIG.contacts.phoneDisplay).replace(/[^\d+]/g, "");
-  return raw ? `tel:${raw.startsWith("+") ? raw : `+${raw}`}` : SITE_CONFIG.contacts.phoneHref;
 }
 
 export function formatDateTimeRu(iso: string | Date): string {

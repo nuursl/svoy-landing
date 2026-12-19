@@ -8,7 +8,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
     "/",
     "/demo/",
-    "/demo/cabinet/",
     "/pricing/",
     "/how-it-works/",
     "/case/burger-na-raione/",
@@ -16,8 +15,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/contacts/",
     "/privacy/",
     "/terms/",
-    "/login/",
-    "/register/",
   ];
 
   return routes.map((route) => ({

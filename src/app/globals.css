@@ -2,10 +2,10 @@
 
 @theme inline {
   --color-cream: #f7f2e8;
-  --color-paper: #efe7d8;
-  --color-paper-deep: #e5dac7;
+  --color-paper: #efe9dc;
+  --color-paper-deep: #e4dccb;
   --color-ink: #141414;
-  --color-ink-soft: #1f1d1a;
+  --color-ink-soft: #1d1b18;
   --color-ink-muted: #5a534a;
   --color-ink-on-dark-muted: #b0a99e;
   --color-tomato: #ff4b2b;
@@ -15,10 +15,6 @@
 
   --font-display: "Unbounded", system-ui, sans-serif;
   --font-sans: "Onest", system-ui, -apple-system, sans-serif;
-
-  --shadow-card: 0 12px 32px -12px rgba(20, 20, 20, 0.08), 0 2px 6px rgba(20, 20, 20, 0.04);
-  --shadow-card-hover: 0 22px 44px -14px rgba(20, 20, 20, 0.14), 0 4px 12px rgba(20, 20, 20, 0.06);
-  --shadow-ticket: 0 24px 56px -12px rgba(20, 20, 20, 0.28), 0 4px 16px rgba(20, 20, 20, 0.12);
 }
 
 html {
@@ -37,68 +33,66 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Едва заметная бумажная зернистость (noise overlay) */
+/* Едва заметная тёплая зернистость бумаги */
 .paper-noise {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 40;
-  opacity: 0.032;
+  opacity: 0.016;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   background-repeat: repeat;
   background-size: 180px 180px;
 }
 
-/* Заголовочная типографика */
 .font-display {
   font-family: var(--font-display);
 }
 
 .heading-hero {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5.2vw, 4.5rem);
-  line-height: 1.03;
+  font-size: clamp(2rem, 4.9vw, 4.15rem);
+  line-height: 1.04;
   letter-spacing: -0.04em;
   font-weight: 800;
 }
 
 .heading-section {
   font-family: var(--font-display);
-  font-size: clamp(1.625rem, 3.8vw, 3.25rem);
-  line-height: 1.08;
+  font-size: clamp(1.6rem, 3.5vw, 2.9rem);
+  line-height: 1.09;
   letter-spacing: -0.035em;
   font-weight: 800;
 }
 
 .problem-figure {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 6.2vw, 5.75rem);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
+  font-size: clamp(1.75rem, 3.3vw, 3.15rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .problem-monthly {
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 7.2vw, 7.25rem);
+  font-size: clamp(2rem, 6.2vw, 5.5rem);
   line-height: 0.96;
   letter-spacing: -0.045em;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 
-/* Доступный focus-visible */
 :focus-visible {
-  outline: 3px solid #ff4b2b;
-  outline-offset: 3px;
+  outline: 2.5px solid #ff4b2b;
+  outline-offset: 2px;
 }
 
 .on-dark :focus-visible {
   outline-color: #ffc93c;
 }
 
-/* Бегущая строка */
 @keyframes marquee-scroll {
   0% {
     transform: translate3d(0, 0, 0);
@@ -111,7 +105,7 @@ body {
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee-scroll 26s linear infinite;
+  animation: marquee-scroll 28s linear infinite;
   will-change: transform;
 }
 
@@ -119,46 +113,30 @@ body {
   animation-play-state: paused;
 }
 
-/* Пульсация бейджа 0% комиссии */
 @keyframes pulse-dot {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(255, 75, 43, 0.55);
+    box-shadow: 0 0 0 0 rgba(255, 75, 43, 0.5);
   }
   50% {
-    transform: scale(1.12);
-    box-shadow: 0 0 0 7px rgba(255, 75, 43, 0);
+    transform: scale(1.1);
+    box-shadow: 0 0 0 6px rgba(255, 75, 43, 0);
   }
 }
 
 .pulse-badge-dot {
-  animation: pulse-dot 2s ease-in-out infinite;
+  animation: pulse-dot 2.2s ease-in-out infinite;
 }
 
-/* Плавное появление секций при скролле */
-.reveal-item {
-  opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.reveal-item.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-/* Перфорированный разделитель чека */
 .ticket-divider {
-  border-top: 1.5px dashed rgba(20, 20, 20, 0.18);
+  border-top: 1px dashed rgba(20, 20, 20, 0.2);
 }
 
-/* Плавный аккордеон через CSS Grid */
 .accordion-content {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .accordion-content[data-open="true"] {
@@ -169,7 +147,6 @@ body {
   overflow: hidden;
 }
 
-/* Скрытие скроллбара в категориях телефона */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -179,7 +156,6 @@ body {
   scrollbar-width: none;
 }
 
-/* Уважение prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

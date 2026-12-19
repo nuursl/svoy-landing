@@ -1,26 +1,33 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  BarChart3,
   CheckCircle2,
   Clock,
-  Instagram,
-  LayoutDashboard,
+  Eye,
+  EyeOff,
   MapPin,
   MessageCircle,
   Minus,
-  Phone,
   Plus,
   RotateCcw,
   Send,
   ShoppingBag,
+  SlidersHorizontal,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
-import { buildPhoneHref, buildWhatsAppUrl, formatKzt } from "@/lib/site-config";
-import { formatOrderCardText } from "@/lib/order-format";
+import { buildWhatsAppUrl, formatDateTimeRu, formatKzt } from "@/lib/site-config";
+import {
+  ORDER_STATUS_LABELS,
+  ORDER_STATUS_STYLES,
+  formatOrderCardText,
+} from "@/lib/order-format";
 import {
   loadDemoOrders,
   resetDemoOrders,
@@ -31,6 +38,7 @@ import {
   type StaticOrder,
 } from "@/lib/static-demo-store";
 import { BrandMark } from "./BrandMark";
+import { ContactIcons } from "./ContactIcons";
 
 interface TenantInfo {
   slug: string;
@@ -63,14 +71,27 @@ interface StaticStorefrontProps {
   items: StaticMenuItem[];
 }
 
+const DEMO_STATUSES: StaticOrder["status"][] = [
+  "NEW",
+  "PREPARING",
+  "DELIVERING",
+  "COMPLETED",
+  "CANCELLED",
+];
+
 export function StaticStorefront({
   mode,
   tenant,
   categories,
-  items,
+  items: initialItems,
 }: StaticStorefrontProps) {
   const router = useRouter();
   const isDemo = mode === "demo";
+
+  // В демо все 8 функций работают прямо на одной странице по вкладкам — без логина и лишнего кабинета!
+  const [tab, setTab] = useState<"menu" | "orders" | "guests" | "manage">("menu");
+  const [menuItems, setMenuItems] = useState<StaticMenuItem[]>(initialItems);
+  const [orders, setOrders] = useState<StaticOrder[]>([]);
 
   const [activeCategory, setActiveCategory] = useState("all");
   const [cart, setCart] = useState<CartEntry[]>([]);
@@ -91,12 +112,16 @@ export function StaticStorefront({
     whatsappUrl: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (isDemo) setOrders(loadDemoOrders());
+  }, [isDemo]);
+
   const visibleItems = useMemo(
     () =>
       activeCategory === "all"
-        ? items
-        : items.filter((i) => i.categoryId === activeCategory),
-    [activeCategory, items]
+        ? menuItems
+        : menuItems.filter((i) => i.categoryId === activeCategory),
+    [activeCategory, menuItems]
   );
 
   const cartCount = useMemo(() => cart.reduce((s, c) => s + c.quantity, 0), [cart]);
@@ -111,10 +136,40 @@ export function StaticStorefront({
   const deliveryFee = fulfillmentType === "DELIVERY" && subtotal > 0 ? tenant.deliveryFee : 0;
   const total = subtotal + deliveryFee;
 
+  // Аналитика и база гостей по демо-заказам
+  const activeOrders = useMemo(
+    () => orders.filter((o) => o.status !== "CANCELLED"),
+    [orders]
+  );
+  const totalRevenue = useMemo(
+    () => activeOrders.reduce((s, o) => s + o.total, 0),
+    [activeOrders]
+  );
+  const avgCheck = activeOrders.length > 0 ? Math.round(totalRevenue / activeOrders.length) : 0;
+
+  const guests = useMemo(() => {
+    const map = new Map<string, { name: string; phone: string; count: number; total: number; lastAt: string }>();
+    for (const o of orders) {
+      const key = o.customerPhone.replace(/\D/g, "") || o.customerName;
+      const prev = map.get(key) || {
+        name: o.customerName,
+        phone: o.customerPhone,
+        count: 0,
+        total: 0,
+        lastAt: o.createdAt,
+      };
+      prev.count += 1;
+      if (o.status !== "CANCELLED") prev.total += o.total;
+      if (o.createdAt > prev.lastAt) prev.lastAt = o.createdAt;
+      map.set(key, prev);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  }, [orders]);
+
   const ownerPreviewText = useMemo(
     () =>
       formatOrderCardText({
-        orderNumber: 1003,
+        orderNumber: (orders[0]?.orderNumber || 1002) + 1,
         tenantName: tenant.name,
         fulfillmentType,
         customerName: customerName.trim() || "Айдар",
@@ -135,13 +190,13 @@ export function StaticStorefront({
               }))
             : [
                 {
-                  name: items[0]?.name || "Донер говядина",
+                  name: menuItems[0]?.name || "Донер говядина",
                   quantity: 1,
-                  unitPrice: items[0]?.price || 2800,
+                  unitPrice: menuItems[0]?.price || 2800,
                   modifiers: [],
                 },
               ],
-        subtotal: cart.length > 0 ? subtotal : items[0]?.price || 2800,
+        subtotal: cart.length > 0 ? subtotal : menuItems[0]?.price || 2800,
         deliveryFee:
           cart.length > 0
             ? deliveryFee
@@ -151,10 +206,10 @@ export function StaticStorefront({
         total:
           cart.length > 0
             ? total
-            : (items[0]?.price || 2800) +
+            : (menuItems[0]?.price || 2800) +
               (fulfillmentType === "DELIVERY" ? tenant.deliveryFee : 0),
       }),
-    [tenant, fulfillmentType, customerName, customerPhone, address, comment, paymentMethod, cart, items, subtotal, deliveryFee, total]
+    [orders, tenant, fulfillmentType, customerName, customerPhone, address, comment, paymentMethod, cart, menuItems, subtotal, deliveryFee, total]
   );
 
   const openDish = (item: StaticMenuItem) => {
@@ -165,9 +220,8 @@ export function StaticStorefront({
     }
     const defaults: Record<string, string[]> = {};
     for (const grp of item.modifierGroups) {
-      defaults[grp.id] = grp.required && !grp.multiSelect && grp.modifiers[0]
-        ? [grp.modifiers[0].id]
-        : [];
+      defaults[grp.id] =
+        grp.required && !grp.multiSelect && grp.modifiers[0] ? [grp.modifiers[0].id] : [];
     }
     setSelectedMods(defaults);
     setModalItem(item);
@@ -221,7 +275,8 @@ export function StaticStorefront({
   };
 
   const handleResetDemo = () => {
-    resetDemoOrders();
+    setOrders(resetDemoOrders());
+    setMenuItems(initialItems);
     setCart([]);
     setCustomerName("");
     setCustomerPhone("");
@@ -230,18 +285,36 @@ export function StaticStorefront({
     setError(null);
   };
 
+  const changeOrderStatus = (id: string, status: StaticOrder["status"]) => {
+    const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
+    setOrders(next);
+    saveDemoOrders(next);
+  };
+
+  const toggleStopList = (id: string) => {
+    setMenuItems((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, available: !m.available } : m))
+    );
+  };
+
+  const updateItemPrice = (id: string, newPrice: number) => {
+    setMenuItems((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, price: Math.max(0, newPrice) } : m))
+    );
+  };
+
   const handleCheckout = (e: FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
-      setError("Добавьте хотя бы одно блюдо в корзину.");
+      setError("Добавьте хотя бы одно блюдо.");
       return;
     }
     if (customerName.trim().length < 2) {
-      setError("Укажите ваше имя.");
+      setError("Укажите имя.");
       return;
     }
     if (customerPhone.replace(/\D/g, "").length < 10) {
-      setError("Введите корректный телефон (минимум 10 цифр).");
+      setError("Введите телефон (минимум 10 цифр).");
       return;
     }
     if (fulfillmentType === "DELIVERY" && address.trim().length < 5) {
@@ -258,11 +331,10 @@ export function StaticStorefront({
     if (isDemo) {
       const existing = loadDemoOrders();
       const maxNum = existing.reduce((m, o) => Math.max(m, o.orderNumber), 1000);
-      const nextNum = maxNum + 1;
       const orderId = `demo-${Date.now()}`;
       const newOrder: StaticOrder = {
         id: orderId,
-        orderNumber: nextNum,
+        orderNumber: maxNum + 1,
         tenantName: tenant.name,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
@@ -289,7 +361,9 @@ export function StaticStorefront({
           };
         }),
       };
-      saveDemoOrders([newOrder, ...existing]);
+      const updated = [newOrder, ...existing];
+      saveDemoOrders(updated);
+      setOrders(updated);
       setCart([]);
       setMobileCartOpen(false);
       router.push(`/demo/order/?id=${encodeURIComponent(orderId)}`);
@@ -326,9 +400,9 @@ export function StaticStorefront({
   };
 
   const cartPanel = (
-    <div className="rounded-[24px] border border-ink/12 bg-white p-5 shadow-[0_14px_34px_-16px_rgba(20,20,20,0.12)]">
+    <div className="rounded-[20px] border border-ink/12 bg-white p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-[19px] font-extrabold text-ink">Ваш заказ</h2>
+        <h2 className="font-display text-[18px] font-extrabold text-ink">Заказ</h2>
         {cart.length > 0 && (
           <button
             type="button"
@@ -342,11 +416,8 @@ export function StaticStorefront({
       </div>
 
       {cart.length === 0 ? (
-        <div className="mt-5 rounded-[16px] border border-dashed border-ink/20 bg-paper/50 p-5 text-center">
-          <ShoppingBag className="mx-auto h-7 w-7 text-ink-muted/60" />
-          <p className="mt-2 text-[14.5px] font-medium text-ink-muted">
-            Корзина пуста — добавьте блюда из меню.
-          </p>
+        <div className="mt-4 rounded-[14px] border border-dashed border-ink/20 bg-paper/40 p-5 text-center text-[14px] text-ink-muted">
+          Добавьте блюда из меню слева
         </div>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -359,33 +430,33 @@ export function StaticStorefront({
                 className="flex items-start justify-between gap-3 border-b border-ink/10 pb-3"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14.5px] font-semibold text-ink">{entry.item.name}</p>
+                  <p className="text-[14px] font-semibold text-ink">{entry.item.name}</p>
                   {entry.modifiers.length > 0 && (
-                    <p className="mt-0.5 text-[12.5px] text-ink-muted">
+                    <p className="mt-0.5 text-[12px] text-ink-muted">
                       + {entry.modifiers.map((m) => m.name).join(", ")}
                     </p>
                   )}
-                  <p className="mt-1 text-[13.5px] font-bold tabular-nums text-tomato-text">
+                  <p className="mt-1 text-[13px] font-bold tabular-nums text-tomato-text">
                     {formatKzt(lineSum)}
                   </p>
                 </div>
-                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-paper px-1 py-1">
+                <div className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper p-0.5">
                   <button
                     type="button"
                     onClick={() => updateCartQty(entry.key, -1)}
                     aria-label="Уменьшить"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream text-ink hover:bg-mustard"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream hover:bg-mustard"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="min-w-[18px] text-center text-[13.5px] font-bold tabular-nums">
+                  <span className="min-w-[18px] text-center text-[13px] font-bold tabular-nums">
                     {entry.quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => updateCartQty(entry.key, 1)}
                     aria-label="Увеличить"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream text-ink hover:bg-mustard"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-cream hover:bg-mustard"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -396,13 +467,13 @@ export function StaticStorefront({
         </ul>
       )}
 
-      <form onSubmit={handleCheckout} noValidate className="mt-5 space-y-3">
-        <div className="grid grid-cols-2 gap-2 rounded-full bg-paper p-1">
+      <form onSubmit={handleCheckout} noValidate className="mt-4 space-y-2.5">
+        <div className="grid grid-cols-2 gap-1.5 rounded-full bg-paper p-1">
           <button
             type="button"
             onClick={() => setFulfillmentType("DELIVERY")}
-            className={`h-10 rounded-full text-[13.5px] font-semibold transition-colors ${
-              fulfillmentType === "DELIVERY" ? "bg-ink text-cream" : "text-ink-muted hover:text-ink"
+            className={`h-9 rounded-full text-[13px] font-semibold ${
+              fulfillmentType === "DELIVERY" ? "bg-ink text-cream" : "text-ink-muted"
             }`}
           >
             Доставка
@@ -410,8 +481,8 @@ export function StaticStorefront({
           <button
             type="button"
             onClick={() => setFulfillmentType("PICKUP")}
-            className={`h-10 rounded-full text-[13.5px] font-semibold transition-colors ${
-              fulfillmentType === "PICKUP" ? "bg-ink text-cream" : "text-ink-muted hover:text-ink"
+            className={`h-9 rounded-full text-[13px] font-semibold ${
+              fulfillmentType === "PICKUP" ? "bg-ink text-cream" : "text-ink-muted"
             }`}
           >
             Самовывоз
@@ -420,37 +491,37 @@ export function StaticStorefront({
 
         <input
           type="text"
-          placeholder="Ваше имя *"
+          placeholder="Имя *"
           value={customerName}
           onChange={(e) => setCustomerName(e.target.value)}
-          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/60 px-3.5 text-[15px]"
+          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/50 px-3.5 text-[14.5px]"
           required
         />
         <input
           type="tel"
           inputMode="tel"
-          placeholder="Телефон / WhatsApp *"
+          placeholder="Телефон *"
           value={customerPhone}
           onChange={(e) => setCustomerPhone(e.target.value)}
-          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/60 px-3.5 text-[15px]"
+          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/50 px-3.5 text-[14.5px]"
           required
         />
         {fulfillmentType === "DELIVERY" && (
           <input
             type="text"
-            placeholder="Улица, дом, квартира *"
+            placeholder="Адрес доставки *"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/60 px-3.5 text-[15px]"
+            className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/50 px-3.5 text-[14.5px]"
             required
           />
         )}
         <input
           type="text"
-          placeholder="Комментарий к заказу"
+          placeholder="Комментарий"
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/60 px-3.5 text-[15px]"
+          className="h-11 w-full rounded-[12px] border border-ink/15 bg-cream/50 px-3.5 text-[14.5px]"
         />
 
         <div className="grid grid-cols-3 gap-1.5">
@@ -463,10 +534,10 @@ export function StaticStorefront({
               key={pm.id}
               type="button"
               onClick={() => setPaymentMethod(pm.id)}
-              className={`h-10 rounded-[10px] border text-[13px] font-semibold ${
+              className={`h-9 rounded-[10px] border text-[12.5px] font-semibold ${
                 paymentMethod === pm.id
                   ? "border-ink bg-mustard text-ink"
-                  : "border-ink/15 bg-cream/60 text-ink-muted"
+                  : "border-ink/15 bg-cream/50 text-ink-muted"
               }`}
             >
               {pm.label}
@@ -474,7 +545,7 @@ export function StaticStorefront({
           ))}
         </div>
 
-        <div className="ticket-divider pt-3 text-[14.5px]">
+        <div className="ticket-divider pt-3 text-[14px]">
           <div className="flex justify-between text-ink-muted">
             <span>Подытог</span>
             <span className="tabular-nums">{formatKzt(subtotal)}</span>
@@ -492,7 +563,7 @@ export function StaticStorefront({
         </div>
 
         {error && (
-          <p role="alert" className="rounded-[12px] border border-tomato/40 bg-tomato/10 px-3 py-2 text-[13.5px] font-medium text-tomato-text">
+          <p role="alert" className="rounded-[10px] border border-tomato/40 bg-tomato/10 px-3 py-2 text-[13px] font-medium text-tomato-text">
             {error}
           </p>
         )}
@@ -500,9 +571,9 @@ export function StaticStorefront({
         <button
           type="submit"
           disabled={cart.length === 0}
-          className="inline-flex h-13 w-full items-center justify-center rounded-full bg-tomato px-6 text-[15.5px] font-bold text-ink transition-colors hover:bg-[#ff5e40] disabled:opacity-50"
+          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-tomato text-[15px] font-bold text-ink hover:bg-[#ff5e40] disabled:opacity-50"
         >
-          {isDemo ? "Оформить демо-заказ" : "Оформить заказ в WhatsApp"}
+          {isDemo ? "Оформить демо-заказ" : "Оформить в WhatsApp"}
         </button>
       </form>
     </div>
@@ -511,49 +582,46 @@ export function StaticStorefront({
   return (
     <div className="min-h-screen bg-cream pb-24 lg:pb-16">
       {isDemo && (
-        <div className="border-b border-ink/15 bg-mustard">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-            <p className="text-[13.5px] font-bold text-ink">
-              Это демо. Заказы не отправляются в реальный WhatsApp.
+        <div className="border-b border-ink/12 bg-mustard">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
+            <p className="text-[13px] font-bold text-ink">
+              Свободное демо · Заказы не отправляются в реальный WhatsApp
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleResetDemo}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/25 bg-cream px-3.5 text-[13px] font-semibold text-ink hover:bg-white"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/20 bg-cream px-3 text-[12.5px] font-semibold text-ink hover:bg-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Сбросить демо
               </button>
               <Link
-                href="/demo/cabinet"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-semibold text-cream hover:bg-ink-soft"
+                href="/"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3 text-[12.5px] font-semibold text-cream hover:bg-ink-soft"
               >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                Открыть кабинет
-              </Link>
-              <Link href="/" className="px-2 text-[13px] font-semibold text-ink/80 hover:underline">
-                На сайт СВОЙ
+                <ArrowLeft className="h-3.5 w-3.5" />
+                На сайт
               </Link>
             </div>
           </div>
         </div>
       )}
 
-      <header className="border-b border-ink/10 bg-cream/95">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6 lg:px-8">
+      <header className="border-b border-ink/10 bg-cream">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6 lg:px-8">
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="font-display text-[24px] font-black tracking-[-0.035em] text-ink sm:text-[32px]">
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-display text-[22px] font-black tracking-[-0.03em] text-ink sm:text-[28px]">
                 {tenant.name}
               </h1>
               {isDemo && (
-                <span className="rounded-full bg-tomato px-2.5 py-0.5 text-[11.5px] font-bold text-ink">
+                <span className="rounded-full bg-tomato px-2.5 py-0.5 text-[11px] font-bold text-ink">
                   DEMO
                 </span>
               )}
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-ink-muted">
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-ink-muted">
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5 text-tomato-text" />
                 {tenant.city} · {tenant.address}
@@ -565,140 +633,320 @@ export function StaticStorefront({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={buildPhoneHref(tenant.phone)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-4 text-[13.5px] font-semibold text-ink hover:bg-mustard"
-            >
-              <Phone className="h-4 w-4 text-tomato-text" />
-              {tenant.phone}
-            </a>
-            <a
-              href={`https://www.instagram.com/${tenant.instagram.replace(/^@/, "")}/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-4 text-[13.5px] font-semibold text-ink hover:bg-mustard"
-            >
-              <Instagram className="h-4 w-4 text-tomato-text" />
-              {tenant.instagram}
-            </a>
+          <div className="flex items-center gap-3">
+            <ContactIcons
+              size="sm"
+              phone={tenant.phone}
+              whatsapp={tenant.whatsapp}
+              instagramLabel={tenant.instagram}
+              instagramUrl={`https://www.instagram.com/${tenant.instagram.replace(/^@/, "")}/`}
+            />
             {!isDemo && (
-              <Link
-                href="/"
-                className="hidden sm:inline-flex items-center rounded-full border border-ink/10 bg-cream px-3 py-1.5"
-              >
+              <Link href="/" className="hidden sm:inline-flex" aria-label="СВОЙ">
                 <BrandMark size="sm" />
               </Link>
             )}
           </div>
         </div>
+
+        {/* Переключатель всех функций прямо внутри /demo */}
+        {isDemo && (
+          <div className="mx-auto max-w-[1240px] px-4 pb-3 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              {[
+                { id: "menu" as const, label: "Меню", icon: ShoppingBag },
+                { id: "orders" as const, label: `Заказы (${orders.length})`, icon: Send },
+                { id: "guests" as const, label: `Гости (${guests.length})`, icon: Users },
+                { id: "manage" as const, label: "Админка", icon: SlidersHorizontal },
+              ].map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors sm:h-10 sm:gap-2 sm:px-4 sm:text-[13.5px] ${
+                      tab === t.id
+                        ? "bg-ink text-cream"
+                        : "border border-ink/15 bg-paper text-ink hover:bg-paper-deep"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
-      <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-8 px-4 pt-6 sm:px-6 lg:grid-cols-12 lg:px-8 lg:pt-8">
-        <div className="lg:col-span-7 xl:col-span-8">
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
-            <button
-              type="button"
-              onClick={() => setActiveCategory("all")}
-              className={`h-11 shrink-0 rounded-full px-5 text-[14px] font-semibold ${
-                activeCategory === "all" ? "bg-ink text-cream" : "border border-ink/15 bg-paper text-ink"
-              }`}
-            >
-              Все
-            </button>
-            {categories.map((cat) => (
+      {/* Вкладка 1: Меню и оформление */}
+      {(!isDemo || tab === "menu") && (
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-8 px-4 pt-6 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="lg:col-span-7 xl:col-span-8">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
               <button
-                key={cat.id}
                 type="button"
-                onClick={() => setActiveCategory(cat.id)}
-                className={`h-11 shrink-0 rounded-full px-5 text-[14px] font-semibold ${
-                  activeCategory === cat.id ? "bg-ink text-cream" : "border border-ink/15 bg-paper text-ink"
+                onClick={() => setActiveCategory("all")}
+                className={`h-10 shrink-0 rounded-full px-4 text-[13.5px] font-semibold ${
+                  activeCategory === "all" ? "bg-ink text-cream" : "border border-ink/15 bg-paper text-ink"
                 }`}
               >
-                {cat.name}
+                Все
               </button>
-            ))}
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`h-10 shrink-0 rounded-full px-4 text-[13.5px] font-semibold ${
+                    activeCategory === cat.id ? "bg-ink text-cream" : "border border-ink/15 bg-paper text-ink"
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {visibleItems.map((item) => (
+                <article
+                  key={item.id}
+                  className={`flex flex-col overflow-hidden rounded-[20px] border border-ink/10 bg-white ${
+                    !item.available ? "opacity-55" : ""
+                  }`}
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-paper">
+                    <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                    {!item.available && (
+                      <span className="absolute top-3 left-3 rounded-full bg-ink px-3 py-1 text-[11.5px] font-bold text-cream">
+                        Стоп-лист
+                      </span>
+                    )}
+                    {item.weight && (
+                      <span className="absolute right-3 bottom-3 rounded-full bg-ink/80 px-2.5 py-0.5 text-[11.5px] font-semibold text-cream">
+                        {item.weight}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col p-4">
+                    <h2 className="font-display text-[16.5px] font-bold text-ink">{item.name}</h2>
+                    <p className="mt-1 flex-1 text-[13.5px] leading-[1.45] text-ink-muted">
+                      {item.description}
+                    </p>
+                    <div className="mt-4 flex items-center justify-between gap-2">
+                      <span className="font-display text-[17px] font-extrabold tabular-nums text-ink">
+                        {formatKzt(item.price)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!item.available}
+                        onClick={() => openDish(item)}
+                        className="inline-flex h-10 items-center gap-1 rounded-full bg-tomato px-4 text-[13.5px] font-bold text-ink hover:bg-[#ff5e40] disabled:bg-paper-deep disabled:text-ink-muted"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2.5} />
+                        {item.modifierGroups.length > 0 ? "Выбрать" : "В корзину"}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {visibleItems.map((item) => (
-              <article
-                key={item.id}
-                className="flex flex-col overflow-hidden rounded-[22px] border border-ink/10 bg-white shadow-[0_10px_28px_-16px_rgba(20,20,20,0.1)]"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-paper">
-                  <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
-                  {item.weight && (
-                    <span className="absolute right-3 bottom-3 rounded-full bg-ink/80 px-2.5 py-1 text-[12px] font-semibold text-cream">
-                      {item.weight}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col p-4 sm:p-5">
-                  <h2 className="font-display text-[17px] font-bold leading-snug text-ink">
-                    {item.name}
-                  </h2>
-                  <p className="mt-1.5 flex-1 text-[14px] leading-[1.48] text-ink-muted">
-                    {item.description}
+          <aside className="hidden space-y-4 lg:col-span-5 lg:block xl:col-span-4">
+            <div className="sticky top-6 space-y-4">
+              {cartPanel}
+              {isDemo && (
+                <div className="on-dark rounded-[20px] bg-ink p-5 text-cream">
+                  <p className="flex items-center gap-2 text-[12.5px] font-bold text-mustard">
+                    <MessageCircle className="h-4 w-4" />
+                    <Send className="h-3.5 w-3.5 text-tomato-on-dark" />
+                    Что получит владелец
                   </p>
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <span className="font-display text-[18px] font-extrabold tabular-nums text-ink">
-                      {formatKzt(item.price)}
+                  <pre className="mt-3 whitespace-pre-wrap rounded-[12px] bg-ink-soft p-3 font-sans text-[12px] leading-[1.55] text-cream/95">
+                    {ownerPreviewText}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Вкладка 2: Входящие заказы (демо) */}
+      {isDemo && tab === "orders" && (
+        <div className="mx-auto max-w-[1000px] space-y-4 px-4 pt-6 sm:px-6 lg:px-8">
+          {orders.map((order) => (
+            <article key={order.id} className="rounded-[20px] border border-ink/12 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      href={`/demo/order/?id=${encodeURIComponent(order.id)}`}
+                      className="font-display text-[18px] font-extrabold text-ink hover:text-tomato-text"
+                    >
+                      #{order.orderNumber}
+                    </Link>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${
+                        ORDER_STATUS_STYLES[order.status]
+                      }`}
+                    >
+                      {ORDER_STATUS_LABELS[order.status]}
                     </span>
+                    <span className="text-[12.5px] text-ink-muted">
+                      {formatDateTimeRu(order.createdAt)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[14px] text-ink-muted">
+                    {order.customerName} · {order.customerPhone} ·{" "}
+                    {order.fulfillmentType === "DELIVERY" ? order.address || "Доставка" : "Самовывоз"}
+                  </p>
+                </div>
+                <span className="font-display text-[19px] font-black tabular-nums text-ink">
+                  {formatKzt(order.total)}
+                </span>
+              </div>
+              <p className="mt-2.5 text-[14px] text-ink/85">
+                {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+              </p>
+              <div className="mt-3.5 flex flex-wrap gap-1.5">
+                {DEMO_STATUSES.map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => changeOrderStatus(order.id, st)}
+                    className={`h-8.5 rounded-full border px-3 text-[12px] font-semibold ${
+                      order.status === st
+                        ? "border-ink bg-ink text-cream"
+                        : "border-ink/15 bg-paper text-ink hover:bg-mustard"
+                    }`}
+                  >
+                    {ORDER_STATUS_LABELS[st]}
+                  </button>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Вкладка 3: База гостей */}
+      {isDemo && tab === "guests" && (
+        <div className="mx-auto max-w-[1000px] px-4 pt-6 sm:px-6 lg:px-8">
+          <div className="overflow-x-auto rounded-[20px] border border-ink/12 bg-white">
+            <table className="w-full min-w-[560px] text-left text-[14.5px]">
+              <thead className="border-b border-ink/10 bg-paper/60 text-[13px] text-ink-muted">
+                <tr>
+                  <th className="py-3.5 pl-5 pr-3">Гость</th>
+                  <th className="px-3 py-3.5">Телефон</th>
+                  <th className="px-3 py-3.5">Заказов</th>
+                  <th className="px-3 py-3.5">Сумма</th>
+                  <th className="py-3.5 pl-3 pr-5">Последний</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {guests.map((g) => (
+                  <tr key={g.phone}>
+                    <td className="py-3.5 pl-5 pr-3 font-semibold text-ink">{g.name}</td>
+                    <td className="px-3 py-3.5 tabular-nums text-ink-muted">{g.phone}</td>
+                    <td className="px-3 py-3.5 font-bold tabular-nums">{g.count}</td>
+                    <td className="px-3 py-3.5 font-bold tabular-nums">{formatKzt(g.total)}</td>
+                    <td className="py-3.5 pl-3 pr-5 text-ink-muted">{formatDateTimeRu(g.lastAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Вкладка 4: Админка меню (стоп-лист + цены) и аналитика */}
+      {isDemo && tab === "manage" && (
+        <div className="mx-auto max-w-[1000px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-[20px] border border-ink/10 bg-white p-5">
+              <p className="text-[13px] text-ink-muted">Заказов</p>
+              <p className="mt-1 font-display text-[28px] font-black tabular-nums text-ink">
+                {activeOrders.length}
+              </p>
+            </div>
+            <div className="rounded-[20px] border border-ink/10 bg-white p-5">
+              <p className="text-[13px] text-ink-muted">Выручка</p>
+              <p className="mt-1 font-display text-[28px] font-black tabular-nums text-ink">
+                {formatKzt(totalRevenue)}
+              </p>
+            </div>
+            <div className="rounded-[20px] border border-ink/10 bg-ink p-5 text-cream">
+              <p className="flex items-center gap-1.5 text-[13px] text-ink-on-dark-muted">
+                <BarChart3 className="h-3.5 w-3.5" /> Средний чек
+              </p>
+              <p className="mt-1 font-display text-[28px] font-black tabular-nums text-mustard">
+                {formatKzt(avgCheck)}
+              </p>
+            </div>
+          </div>
+
+          <section className="rounded-[20px] border border-ink/12 bg-white p-5">
+            <h2 className="font-display text-[18px] font-bold text-ink">
+              Цены и стоп-лист (проверьте — сразу обновится во вкладке «Меню»)
+            </h2>
+            <div className="mt-4 divide-y divide-ink/10">
+              {menuItems.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="flex items-center gap-3">
+                    <img src={item.imageUrl} alt={item.name} className="h-12 w-12 rounded-[10px] object-cover" />
+                    <span className="font-semibold text-ink">{item.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      aria-label={`Цена ${item.name}`}
+                      value={item.price}
+                      onChange={(e) => updateItemPrice(item.id, Number(e.target.value))}
+                      className="h-9 w-24 rounded-[10px] border border-ink/15 bg-cream px-2.5 text-[14px] font-bold tabular-nums"
+                    />
                     <button
                       type="button"
-                      onClick={() => openDish(item)}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-tomato px-4 text-[14px] font-bold text-ink hover:bg-[#ff5e40]"
+                      onClick={() => toggleStopList(item.id)}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold ${
+                        item.available
+                          ? "border-ink/15 bg-paper text-ink"
+                          : "border-tomato bg-tomato/20 text-tomato-text"
+                      }`}
                     >
-                      <Plus className="h-4 w-4" strokeWidth={2.5} />
-                      {item.modifierGroups.length > 0 ? "Выбрать" : "В корзину"}
+                      {item.available ? <><EyeOff className="h-3.5 w-3.5" /> В стоп</> : <><Eye className="h-3.5 w-3.5" /> Вернуть</>}
                     </button>
                   </div>
                 </div>
-              </article>
-            ))}
-          </div>
+              ))}
+            </div>
+          </section>
         </div>
+      )}
 
-        <aside className="hidden space-y-5 lg:col-span-5 lg:block xl:col-span-4">
-          <div className="sticky top-6 space-y-5">
-            {cartPanel}
-            {isDemo && (
-              <div className="on-dark rounded-[24px] bg-ink p-5 text-cream">
-                <div className="flex items-center gap-2 text-[13px] font-bold text-mustard">
-                  <MessageCircle className="h-4 w-4" />
-                  <Send className="h-4 w-4 text-tomato-on-dark" />
-                  Что получит владелец
-                </div>
-                <p className="mt-1.5 text-[12.5px] text-ink-on-dark-muted">
-                  Готовая карточка заказа для WhatsApp и Telegram:
-                </p>
-                <pre className="mt-3 whitespace-pre-wrap rounded-[14px] bg-ink-soft p-3.5 font-sans text-[12.5px] leading-[1.55] text-cream/95">
-                  {ownerPreviewText}
-                </pre>
-              </div>
-            )}
-          </div>
-        </aside>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-cream/95 px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileCartOpen(true)}
-          className="flex h-[52px] w-full items-center justify-between rounded-full bg-tomato px-6 text-[15.5px] font-bold text-ink"
-        >
-          <span className="inline-flex items-center gap-2">
-            <ShoppingBag className="h-5 w-5" />
-            Корзина ({cartCount})
-          </span>
-          <span className="tabular-nums">{formatKzt(total)}</span>
-        </button>
-      </div>
+      {/* Мобильная кнопка корзины на вкладке меню */}
+      {(!isDemo || tab === "menu") && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-cream/95 px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="flex h-[52px] w-full items-center justify-between rounded-full bg-tomato px-6 text-[15px] font-bold text-ink"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="h-5 w-5" />
+              Корзина ({cartCount})
+            </span>
+            <span className="tabular-nums">{formatKzt(total)}</span>
+          </button>
+        </div>
+      )}
 
       {mobileCartOpen && (
         <div className="fixed inset-0 z-50 flex items-end bg-ink/50 lg:hidden">
-          <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-[28px] bg-cream p-4">
+          <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-[24px] bg-cream p-4">
             <div className="mb-3 flex items-center justify-between px-1">
               <span className="font-display text-[17px] font-bold text-ink">Оформление</span>
               <button
@@ -717,16 +965,16 @@ export function StaticStorefront({
 
       {placedCaseOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
-          <div className="w-full max-w-[460px] rounded-[28px] bg-cream p-6 shadow-2xl">
+          <div className="w-full max-w-[460px] rounded-[24px] bg-cream p-6">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-mustard text-ink">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-mustard text-ink">
                 <CheckCircle2 className="h-6 w-6" />
               </span>
-              <h2 className="font-display text-[20px] font-extrabold text-ink">
+              <h2 className="font-display text-[19px] font-extrabold text-ink">
                 Заказ #{placedCaseOrder.orderNumber} готов
               </h2>
             </div>
-            <pre className="mt-4 whitespace-pre-wrap rounded-[16px] bg-white p-4 font-sans text-[13px] leading-[1.55] text-ink">
+            <pre className="mt-4 whitespace-pre-wrap rounded-[14px] bg-white p-4 font-sans text-[13px] leading-[1.55] text-ink">
               {placedCaseOrder.ticketText}
             </pre>
             <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
@@ -753,10 +1001,10 @@ export function StaticStorefront({
 
       {modalItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
-          <div role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-[28px] bg-cream p-5 shadow-2xl sm:p-6">
+          <div role="dialog" aria-modal="true" className="max-h-[90vh] w-full max-w-[460px] overflow-y-auto rounded-[24px] bg-cream p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-[20px] font-extrabold text-ink">{modalItem.name}</h2>
+                <h2 className="font-display text-[19px] font-extrabold text-ink">{modalItem.name}</h2>
                 <p className="mt-1 text-[14px] text-ink-muted">{formatKzt(modalItem.price)}</p>
               </div>
               <button
@@ -768,13 +1016,13 @@ export function StaticStorefront({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="mt-5 space-y-5">
+            <div className="mt-5 space-y-4">
               {modalItem.modifierGroups.map((grp) => (
                 <fieldset key={grp.id}>
                   <legend className="text-[14px] font-bold text-ink">
                     {grp.name} {grp.required && <span className="text-tomato-text">· обязательно</span>}
                   </legend>
-                  <div className="mt-2.5 space-y-2">
+                  <div className="mt-2 space-y-2">
                     {grp.modifiers.map((mod) => {
                       const active = (selectedMods[grp.id] || []).includes(mod.id);
                       return (
@@ -782,7 +1030,7 @@ export function StaticStorefront({
                           key={mod.id}
                           type="button"
                           onClick={() => toggleModifier(grp, mod.id)}
-                          className={`flex h-12 w-full items-center justify-between rounded-[14px] border px-4 text-[14.5px] font-medium ${
+                          className={`flex h-11 w-full items-center justify-between rounded-[12px] border px-4 text-[14px] font-medium ${
                             active ? "border-ink bg-mustard text-ink" : "border-ink/15 bg-white text-ink"
                           }`}
                         >
@@ -800,7 +1048,7 @@ export function StaticStorefront({
             <button
               type="button"
               onClick={confirmModalAdd}
-              className="mt-6 inline-flex h-13 w-full items-center justify-center rounded-full bg-tomato text-[15.5px] font-bold text-ink hover:bg-[#ff5e40]"
+              className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-tomato text-[15px] font-bold text-ink hover:bg-[#ff5e40]"
             >
               Добавить в корзину
             </button>

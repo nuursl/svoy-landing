@@ -231,7 +231,6 @@ export function DemoSection() {
                           alt={dish.name}
                           width={160}
                           height={160}
-                          loading="lazy"
                           className="h-[62px] w-[62px] shrink-0 rounded-[12px] object-cover"
                         />
                         <div className="min-w-0 flex-1">
@@ -388,14 +387,14 @@ export function DemoSection() {
 
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <a
-              href="/demo"
-              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-ink px-8 text-[16px] font-semibold text-cream transition-all duration-200 hover:-translate-y-0.5 hover:bg-ink-soft active:translate-y-0"
+              href="/demo/"
+              className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-ink px-8 text-[15.5px] font-semibold text-cream transition-colors hover:bg-ink-soft"
             >
               Открыть демо
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
             <span className="text-[14px] text-ink-muted">
-              Без регистрации — покажем на вашем меню
+              Свободный доступ без регистрации
             </span>
           </div>
         </Reveal>
