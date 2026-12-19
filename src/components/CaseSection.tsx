@@ -57,15 +57,19 @@ export function CaseSection() {
                   ))}
                 </div>
 
-                <div className="mt-7 flex flex-wrap items-center gap-4">
+                <div className="mt-7 flex flex-wrap items-center gap-3">
                   <a
-                    href={SITE_CONFIG.links.caseSiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-ink/20 bg-paper px-7 text-[15.5px] font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:border-ink hover:bg-mustard"
+                    href={SITE_CONFIG.links.caseUrl}
+                    className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-ink px-7 text-[15.5px] font-semibold text-cream transition-all duration-200 hover:-translate-y-0.5 hover:bg-ink-soft"
                   >
                     {caseStudy.cta}
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={SITE_CONFIG.links.caseStorefrontUrl}
+                    className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-ink/20 bg-paper px-6 text-[15px] font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:border-ink hover:bg-mustard"
+                  >
+                    Открыть витрину
                   </a>
                 </div>
               </div>
